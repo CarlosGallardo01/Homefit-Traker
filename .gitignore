@@ -1,0 +1,29 @@
+# Credenciales, APIs y variables de entorno
+.env
+.env.local
+.env.*.local
+secrets.properties
+apikeys.properties
+local.properties
+*.key
+*.pem
+*.jks
+*.keystore
+
+# Archivos de configuración y credenciales de Firebase
+google-services.json
+GoogleService-Info.plist
+firebase-debug.log
+*firebase-adminsdk*.json
+serviceAccountKey.json
+firebase_options.dart
+
+# Carpetas de compilación y dependencias
+build/
+dist/
+node_modules/
+.gradle/
+.idea/
+*.iml
+.vscode/
+.DS_Store
