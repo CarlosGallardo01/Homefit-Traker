@@ -32,6 +32,7 @@ import coil.ImageLoader
 import coil.compose.AsyncImage
 import com.carlos.homefittraker.data.DatasetExercise
 import com.carlos.homefittraker.utils.ExerciseTranslator
+import com.carlos.homefittraker.utils.tr
 
 @Composable
 fun SectionTitleWithMore(title: String, onMoreClick: () -> Unit = {}) {
@@ -47,7 +48,7 @@ fun SectionTitleWithMore(title: String, onMoreClick: () -> Unit = {}) {
             color = MaterialTheme.colorScheme.onBackground
         )
         Text(
-            text = "Más >",
+            text = "Más >".tr("More >"),
             color = MaterialTheme.colorScheme.primary,
             fontWeight = FontWeight.Bold,
             fontSize = 15.sp,
@@ -366,15 +367,15 @@ fun DatasetExerciseRowCard(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Zona: $bodyPartEs • Músculo: $targetEs",
+                    text = "Zona:".tr("Area:") + " $bodyPartEs • " + "Músculo:".tr("Muscle:") + " $targetEs",
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 
                 if (isAdded) {
-                    val label = customDuration?.let { if (it > 30) "$it seg" else "x$it" } ?: "x12"
+                    val label = customDuration?.let { if (it > 30) "$it " + "seg".tr("sec") else "x$it" } ?: "x12"
                     Text(
-                        text = "Configurado: $label",
+                        text = "Configurado:".tr("Configured:") + " $label",
                         fontSize = 12.sp,
                         color = Color(0xFFFF5252), // Color de modificación activo
                         fontWeight = FontWeight.SemiBold,
@@ -383,8 +384,9 @@ fun DatasetExerciseRowCard(
                             .padding(vertical = 4.dp)
                     )
                 } else {
+                    val equipTr = remember(exercise.equipment) { ExerciseTranslator.translateEquipment(exercise.equipment) }
                     Text(
-                        text = "Equipo: ${exercise.equipment}",
+                        text = "Equipo:".tr("Equipment:") + " $equipTr",
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.SemiBold

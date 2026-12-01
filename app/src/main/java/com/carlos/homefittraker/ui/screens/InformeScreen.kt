@@ -36,7 +36,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import kotlin.math.roundToInt
+import com.carlos.homefittraker.data.AppSettingsStore
 import com.carlos.homefittraker.data.AuthManager
+import com.carlos.homefittraker.utils.tr
 import com.carlos.homefittraker.data.UserProfile
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -73,7 +75,7 @@ fun InformeScreen() {
     ) {
         item {
             Text(
-                text = "INFORME",
+                text = "INFORME".tr("REPORT"),
                 fontSize = 22.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = MaterialTheme.colorScheme.onBackground
@@ -97,11 +99,13 @@ fun InformeScreen() {
                             userProfile = updatedProfile
 
                             if (newWeight > 0f) {
+                                val todayStr = LocalDate.now().toString()
                                 val record = WeightRecord(
-                                    id = UUID.randomUUID().toString(),
-                                    dateStr = LocalDate.now().toString(),
+                                    id = todayStr,
+                                    dateStr = todayStr,
                                     weight = newWeight,
-                                    unit = newWeightUnit
+                                    unit = newWeightUnit,
+                                    timestamp = System.currentTimeMillis()
                                 )
                                 WeightHistoryStore.saveRecord(record)
                             }
@@ -132,9 +136,9 @@ private fun TopStatsSummaryCard() {
                 .padding(vertical = 20.dp, horizontal = 12.dp),
             horizontalArrangement = Arrangement.SpaceEvenly
         ) {
-            ReportStatItem(Icons.Outlined.EmojiEvents, exercisesCompleted.toString(), "ejercicio")
+            ReportStatItem(Icons.Outlined.EmojiEvents, exercisesCompleted.toString(), "ejercicio".tr("exercise"))
             ReportStatItem(Icons.Outlined.LocalFireDepartment, totalKcal.toString(), "kcal")
-            ReportStatItem(Icons.Outlined.Timer, totalMinutes.toString(), "Minuto")
+            ReportStatItem(Icons.Outlined.Timer, totalMinutes.toString(), "Minuto".tr("Minutes"))
         }
     }
 }
@@ -148,13 +152,13 @@ private fun HistoryCalendarCard() {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Historial",
+                text = "Historial".tr("History"),
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 20.sp,
                 color = MaterialTheme.colorScheme.onBackground
             )
             Text(
-                text = "Todos los registros",
+                text = "Todos los registros".tr("All records"),
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 15.sp
@@ -242,9 +246,9 @@ private fun WeightChartCard() {
     var showWeightModal by remember { mutableStateOf(false) }
     val weights = WeightHistoryStore.history.toList()
 
-    val latestRecord = WeightHistoryStore.history.maxByOrNull { it.timestamp }
+    val latestRecord = WeightHistoryStore.getLatestRecord()
     val currentWeight = latestRecord?.weight ?: 0f
-    val currentUnit = latestRecord?.unit ?: "kg"
+    val currentUnit = latestRecord?.unit ?: AppSettingsStore.weightUnit
     val maxWeight = if (weights.isNotEmpty()) weights.maxOf { it.weight } else 0f
     val minWeight = if (weights.isNotEmpty()) weights.minOf { it.weight } else 0f
 
@@ -255,7 +259,7 @@ private fun WeightChartCard() {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Peso",
+                text = "Peso".tr("Weight"),
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 20.sp,
                 color = MaterialTheme.colorScheme.onBackground
@@ -265,7 +269,7 @@ private fun WeightChartCard() {
                 shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
             ) {
-                Text("Registro", fontWeight = FontWeight.Bold)
+                Text("Registro".tr("Log"), fontWeight = FontWeight.Bold)
             }
         }
         Spacer(modifier = Modifier.height(10.dp))
@@ -283,7 +287,7 @@ private fun WeightChartCard() {
                 ) {
                     Column {
                         Text(
-                            text = "Actual",
+                            text = "Actual".tr("Current"),
                             fontSize = 14.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -297,13 +301,13 @@ private fun WeightChartCard() {
                     }
                     Column(horizontalAlignment = Alignment.End) {
                         Text(
-                            text = "Peso máx   ${if (maxWeight > 0f) maxWeight else "--"}",
+                            text = "Peso máx".tr("Max Weight") + "   ${if (maxWeight > 0f) maxWeight else "--"}",
                             fontSize = 14.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Peso mín   ${if (minWeight > 0f) minWeight else "--"}",
+                            text = "Peso mín".tr("Min Weight") + "   ${if (minWeight > 0f) minWeight else "--"}",
                             fontSize = 14.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -461,7 +465,7 @@ private fun WeightChartCard() {
 @Composable
 fun WeightEntryForm(onDismiss: () -> Unit, onSave: (String, Float, String) -> Unit) {
     var weightInput by remember { mutableStateOf("") }
-    var selectedUnit by remember { mutableStateOf("kg") }
+    var selectedUnit by remember { mutableStateOf(AppSettingsStore.weightUnit) }
     var dateStr by remember { mutableStateOf(LocalDate.now().toString()) }
     
     val context = LocalContext.current
@@ -519,9 +523,9 @@ fun WeightEntryForm(onDismiss: () -> Unit, onSave: (String, Float, String) -> Un
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 FilterChip(
-                    selected = selectedUnit == "lbs",
-                    onClick = { selectedUnit = "lbs" },
-                    label = { Text("lbs") }
+                    selected = selectedUnit == "lb" || selectedUnit == "lbs",
+                    onClick = { selectedUnit = "lb" },
+                    label = { Text("lb") }
                 )
             }
         }
@@ -547,20 +551,18 @@ fun BmiCalculatorCard(
 ) {
     var showEditModal by remember { mutableStateOf(false) }
     
-    val latestRecord = WeightHistoryStore.history.maxByOrNull { it.timestamp }
+    val latestRecord = WeightHistoryStore.getLatestRecord()
     val currentWeight = latestRecord?.weight ?: 0f
-    val currentWeightUnit = latestRecord?.unit ?: "kg"
+    val currentWeightUnit = latestRecord?.unit ?: AppSettingsStore.weightUnit
     val currentHeight = userProfile?.height ?: 0f
     val currentHeightUnit = userProfile?.heightUnit ?: "cm"
 
-    val bmi = remember(currentWeight, currentWeightUnit, currentHeight, currentHeightUnit) {
-        if (currentWeight > 0f && currentHeight > 0f) {
-            val weightInKg = if (currentWeightUnit.equals("lbs", ignoreCase = true)) currentWeight * 0.453592f else currentWeight
-            val heightInMeters = if (currentHeightUnit.equals("cm", ignoreCase = true)) currentHeight / 100f else currentHeight * 0.3048f
-            if (heightInMeters > 0f) weightInKg / (heightInMeters * heightInMeters) else 0f
-        } else {
-            0f
-        }
+    val bmi = if (currentWeight > 0f && currentHeight > 0f) {
+        val weightInKg = if (currentWeightUnit.equals("lbs", ignoreCase = true) || currentWeightUnit.equals("lb", ignoreCase = true)) currentWeight * 0.453592f else currentWeight
+        val heightInMeters = if (currentHeightUnit.equals("cm", ignoreCase = true)) currentHeight / 100f else currentHeight * 0.3048f
+        if (heightInMeters > 0f) weightInKg / (heightInMeters * heightInMeters) else 0f
+    } else {
+        0f
     }
 
     val classification = getBmiClassification(bmi).first
@@ -573,7 +575,7 @@ fun BmiCalculatorCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "IMC",
+                text = "IMC".tr("BMI"),
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 20.sp,
                 color = MaterialTheme.colorScheme.onBackground
@@ -583,7 +585,7 @@ fun BmiCalculatorCard(
                 shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
             ) {
-                Text("Editar", fontWeight = FontWeight.Bold)
+                Text("Editar".tr("Edit"), fontWeight = FontWeight.Bold)
             }
         }
         Spacer(modifier = Modifier.height(10.dp))
@@ -666,7 +668,7 @@ fun BmiCalculatorCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Altura",
+                        text = "Altura".tr("Height"),
                         fontSize = 16.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -697,11 +699,11 @@ fun BmiCalculatorCard(
                 color = MaterialTheme.colorScheme.surface,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                var weightInput by remember { mutableStateOf(if (currentWeight > 0f) currentWeight.toString() else "") }
-                var selectedWeightUnit by remember { mutableStateOf(currentWeightUnit) }
+                var weightInput by remember(currentWeight) { mutableStateOf(if (currentWeight > 0f) currentWeight.toString() else "") }
+                var selectedWeightUnit by remember(currentWeightUnit) { mutableStateOf(currentWeightUnit) }
 
-                var heightInput by remember { mutableStateOf(if (currentHeight > 0f) currentHeight.toString() else "") }
-                var selectedHeightUnit by remember { mutableStateOf(currentHeightUnit) }
+                var heightInput by remember(currentHeight) { mutableStateOf(if (currentHeight > 0f) currentHeight.toString() else "") }
+                var selectedHeightUnit by remember(currentHeightUnit) { mutableStateOf(currentHeightUnit) }
 
                 Column(
                     modifier = Modifier.padding(24.dp)
@@ -747,9 +749,9 @@ fun BmiCalculatorCard(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             FilterChip(
-                                selected = selectedWeightUnit == "lbs",
-                                onClick = { selectedWeightUnit = "lbs" },
-                                label = { Text("lbs") }
+                                selected = selectedWeightUnit == "lb" || selectedWeightUnit == "lbs",
+                                onClick = { selectedWeightUnit = "lb" },
+                                label = { Text("lb") }
                             )
                         }
                     }
@@ -825,9 +827,9 @@ fun BmiCalculatorCard(
 fun getBmiClassification(bmi: Float): Pair<String, Color> {
     return when {
         bmi <= 0f -> "N/A" to Color.Gray
-        bmi < 18.5f -> "Bajo peso" to Color(0xFF42A5F5)
-        bmi < 25.0f -> "Peso normal" to Color(0xFF4CAF50)
-        bmi < 30.0f -> "Sobrepeso" to Color(0xFFFFEE58)
-        else -> "Obesidad" to Color(0xFFEF5350)
+        bmi < 18.5f -> "Bajo peso".tr("Underweight") to Color(0xFF42A5F5)
+        bmi < 25.0f -> "Peso normal".tr("Normal weight") to Color(0xFF4CAF50)
+        bmi < 30.0f -> "Sobrepeso".tr("Overweight") to Color(0xFFFFEE58)
+        else -> "Obesidad".tr("Obesity") to Color(0xFFEF5350)
     }
 }

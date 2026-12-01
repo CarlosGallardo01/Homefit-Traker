@@ -1,5 +1,6 @@
 package com.carlos.homefittraker.utils
 
+import android.R
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -9,11 +10,12 @@ import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.carlos.homefittraker.MainActivity
-import com.carlos.homefittraker.R
+import com.carlos.homefittraker.data.AppSettingsStore
 
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val title = intent.getStringExtra("EXTRA_TITLE") ?: "Entrenamiento"
+        val isDaily = intent.getBooleanExtra("EXTRA_IS_DAILY", false)
         
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val channelId = "workout_reminder_channel"
@@ -40,8 +42,7 @@ class ReminderReceiver : BroadcastReceiver() {
         )
         
         val notification = NotificationCompat.Builder(context, channelId)
-            // Replace with your actual app icon if you have one, falling back to a default system icon for now
-            .setSmallIcon(android.R.drawable.ic_popup_reminder)
+            .setSmallIcon(R.drawable.ic_popup_reminder)
             .setContentTitle("¡Es hora de entrenar!")
             .setContentText("Completa tu entrenamiento diario 🏋️ para mantener la racha 🔥")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -50,5 +51,17 @@ class ReminderReceiver : BroadcastReceiver() {
             .build()
             
         notificationManager.notify(title.hashCode(), notification)
+
+        if (isDaily) {
+            AppSettingsStore.init(context)
+            if (AppSettingsStore.dailyRemindersEnabled) {
+                ReminderManager.scheduleDailyReminders(
+                    context,
+                    AppSettingsStore.reminderDays,
+                    AppSettingsStore.reminderHour,
+                    AppSettingsStore.reminderMinute
+                )
+            }
+        }
     }
 }

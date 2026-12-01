@@ -22,13 +22,29 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import androidx.compose.foundation.background
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.view.WindowManager
+import androidx.compose.ui.platform.LocalContext
+import com.carlos.homefittraker.data.AppSettingsStore
 import com.carlos.homefittraker.data.ChallengeExerciseItem
 import com.carlos.homefittraker.data.ChallengePlanGenerator
 import com.carlos.homefittraker.data.DatasetExercise
 import com.carlos.homefittraker.data.ExerciseRepository
 import com.carlos.homefittraker.ui.components.ExerciseDetailModal
+import com.carlos.homefittraker.utils.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+private fun Context.findActivity(): Activity? {
+    var ctx = this
+    while (ctx is ContextWrapper) {
+        if (ctx is Activity) return ctx
+        ctx = ctx.baseContext
+    }
+    return null
+}
 
 @Composable
 fun WorkoutExecutionScreen(
@@ -36,6 +52,20 @@ fun WorkoutExecutionScreen(
     onBack: () -> Unit,
     onStartChallenge: (Int, List<ChallengeExerciseItem>) -> Unit = { _, _ -> }
 ) {
+    val context = LocalContext.current
+    DisposableEffect(AppSettingsStore.keepScreenOn) {
+        val activity = context.findActivity()
+        val window = activity?.window
+        if (AppSettingsStore.keepScreenOn && window != null) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+        onDispose {
+            if (AppSettingsStore.keepScreenOn && window != null) {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
+        }
+    }
+
     var selectedDay by remember { mutableIntStateOf(1) }
     var allExercises by remember { mutableStateOf<List<DatasetExercise>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
@@ -145,7 +175,7 @@ fun WorkoutExecutionScreen(
 
         item {
             Text(
-                text = "Progreso de días",
+                text = "Progreso de días".tr("Day Progress"),
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 18.sp,
                 color = MaterialTheme.colorScheme.onBackground
@@ -167,7 +197,7 @@ fun WorkoutExecutionScreen(
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
-                                text = "DÍA",
+                                text = "DÍA".tr("DAY"),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (isSelected) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
@@ -186,7 +216,7 @@ fun WorkoutExecutionScreen(
 
         item {
             Text(
-                text = "Ejercicios para el Día $selectedDay",
+                text = "Ejercicios para el Día".tr("Exercises for Day") + " $selectedDay",
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 18.sp,
                 color = MaterialTheme.colorScheme.onBackground
@@ -238,7 +268,7 @@ fun WorkoutExecutionScreen(
             ) {
                 Icon(Icons.Filled.PlayArrow, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("INICIAR ENTRENAMIENTO DÍA $selectedDay", fontWeight = FontWeight.ExtraBold)
+                Text("INICIAR ENTRENAMIENTO DÍA".tr("START WORKOUT DAY") + " $selectedDay", fontWeight = FontWeight.ExtraBold)
             }
         }
     }

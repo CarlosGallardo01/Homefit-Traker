@@ -36,6 +36,7 @@ import com.carlos.homefittraker.data.ExerciseRepository
 import com.carlos.homefittraker.ui.components.ExerciseDetailModal
 import com.carlos.homefittraker.ui.components.SelectableChip
 import com.carlos.homefittraker.utils.ExerciseTranslator
+import com.carlos.homefittraker.utils.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.material.icons.filled.Check
@@ -59,7 +60,7 @@ fun CustomWorkoutBuilderScreen(
     var allExercises by remember { mutableStateOf<List<DatasetExercise>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var searchQuery by remember { mutableStateOf("") }
-    var selectedBodyPart by remember { mutableStateOf("Todos") }
+    var selectedBodyPart by remember { mutableStateOf("Todos".tr("All")) }
     val selectedForCustomRoutine = remember { mutableStateListOf<DatasetExercise>() }
     var detailExerciseToShow by remember { mutableStateOf<DatasetExercise?>(null) }
 
@@ -71,7 +72,7 @@ fun CustomWorkoutBuilderScreen(
     }
 
     val bodyParts = remember(allExercises) {
-        listOf("Todos") + allExercises.map { it.bodyPart }.distinct()
+        listOf("Todos".tr("All")) + allExercises.map { it.bodyPart }.distinct()
     }
 
     val filteredExercises = remember(allExercises, searchQuery, selectedBodyPart) {
@@ -88,7 +89,7 @@ fun CustomWorkoutBuilderScreen(
                     bodyPartEs.contains(searchQuery, ignoreCase = true) ||
                     ex.equipment.contains(searchQuery, ignoreCase = true)
 
-            val matchesPart = selectedBodyPart == "Todos" ||
+            val matchesPart = selectedBodyPart == "Todos".tr("All") ||
                     ex.bodyPart.equals(selectedBodyPart, ignoreCase = true)
 
             matchesSearch && matchesPart
@@ -143,13 +144,13 @@ fun CustomWorkoutBuilderScreen(
                     }
                     Column {
                         Text(
-                            text = "Crea tu Entrenamiento",
+                            text = "Crea tu Entrenamiento".tr("Create Your Workout"),
                             fontSize = 20.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Text(
-                            text = "${selectedForCustomRoutine.size} ejercicios seleccionados",
+                            text = "${selectedForCustomRoutine.size} " + "ejercicios seleccionados".tr("exercises selected"),
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.Bold
@@ -163,7 +164,7 @@ fun CustomWorkoutBuilderScreen(
         OutlinedTextField(
             value = searchQuery,
             onValueChange = { searchQuery = it },
-            placeholder = { Text("Buscar por nombre, músculo o equipo...") },
+            placeholder = { Text("Buscar por nombre, músculo o equipo...".tr("Search by name, muscle or equipment...")) },
             leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
             shape = CircleShape,
             singleLine = true,
@@ -174,7 +175,7 @@ fun CustomWorkoutBuilderScreen(
 
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(bodyParts) { part ->
-                val labelEs = if (part == "Todos") "Todos" else ExerciseTranslator.translateMuscle(part)
+                val labelEs = if (part == "Todos".tr("All")) "Todos".tr("All") else ExerciseTranslator.translateMuscle(part)
                 SelectableChip(
                     text = labelEs,
                     selected = selectedBodyPart == part,
@@ -190,7 +191,7 @@ fun CustomWorkoutBuilderScreen(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     CircularProgressIndicator()
                     Spacer(modifier = Modifier.height(10.dp))
-                    Text("Cargando catálogo con equipo para casa...", fontSize = 14.sp)
+                    Text("Cargando catálogo con equipo para casa...".tr("Loading equipment catalog..."), fontSize = 14.sp)
                 }
             }
         } else {

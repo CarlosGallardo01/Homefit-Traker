@@ -36,38 +36,51 @@ object WeightHistoryStore {
                     return@addSnapshotListener
                 }
                 val records = snapshot.toObjects(WeightRecord::class.java)
-                val sorted = records.sortedWith(compareBy({ it.dateStr }, { it.timestamp }))
+                
+                // Agrupar por fecha y deduplicar manteniendo solo el más reciente por fecha
+                val deduplicated = records
+                    .groupBy { it.dateStr }
+                    .map { (_, group) -> group.maxByOrNull { it.timestamp }!! }
+                    .sortedWith(compareBy({ it.dateStr }, { it.timestamp }))
+
                 history.clear()
-                history.addAll(sorted)
+                history.addAll(deduplicated)
             }
     }
 
     fun saveRecord(record: WeightRecord) {
         val uid = AuthManager.getCurrentUser()?.uid ?: return
         val db = FirebaseFirestore.getInstance()
+        val userWeightCollection = db.collection("users").document(uid).collection("weightHistory")
 
-        // Si ya existe un registro para esta misma fecha, actualizamos ese documento
-        val existingRecordForDate = history.find { it.dateStr == record.dateStr }
-        val finalRecord = if (existingRecordForDate != null && record.id != existingRecordForDate.id) {
-            record.copy(id = existingRecordForDate.id, timestamp = System.currentTimeMillis())
-        } else {
-            record
+        // Buscar todos los registros existentes para esta fecha
+        val existingRecordsForDate = history.filter { it.dateStr == record.dateStr }
+        
+        // Usar el ID existente si ya había uno, o la fecha dateStr como ID del documento
+        val mainDocId = existingRecordsForDate.firstOrNull()?.id?.ifEmpty { null } ?: record.dateStr.ifEmpty { record.id }
+        val finalRecord = record.copy(id = mainDocId, timestamp = System.currentTimeMillis())
+
+        // Guardar/sobrescribir el documento principal en Firestore
+        userWeightCollection.document(mainDocId).set(finalRecord)
+
+        // Eliminar duplicados antiguos de la misma fecha en Firestore si existían con otros IDs
+        existingRecordsForDate.drop(1).forEach { extraRecord ->
+            if (extraRecord.id.isNotEmpty() && extraRecord.id != mainDocId) {
+                userWeightCollection.document(extraRecord.id).delete()
+            }
         }
 
-        db.collection("users").document(uid)
-            .collection("weightHistory")
-            .document(finalRecord.id)
-            .set(finalRecord)
-
-        val existingIndex = history.indexOfFirst { it.id == finalRecord.id }
-        if (existingIndex >= 0) {
-            history[existingIndex] = finalRecord
-        } else {
-            history.add(finalRecord)
-        }
+        // Actualizar en memoria: remover registros previos de esta fecha e insertar el nuevo
+        history.removeAll { it.dateStr == finalRecord.dateStr }
+        history.add(finalRecord)
+        
         val sorted = history.sortedWith(compareBy({ it.dateStr }, { it.timestamp }))
         history.clear()
         history.addAll(sorted)
+    }
+
+    fun getLatestRecord(): WeightRecord? {
+        return history.lastOrNull()
     }
 
     fun clear() {

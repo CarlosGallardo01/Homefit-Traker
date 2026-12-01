@@ -3,14 +3,21 @@ package com.carlos.homefittraker.utils
 import android.util.Log
 import androidx.annotation.DrawableRes
 import com.carlos.homefittraker.R
+import com.carlos.homefittraker.data.AppSettingsStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.util.Locale
 
 object ExerciseTranslator {
+
+    private fun isEnglish(): Boolean {
+        val lang = AppSettingsStore.appLanguage
+        return lang == "en" || (lang == "default" && Locale.getDefault().language.lowercase().startsWith("en"))
+    }
 
     private val muscleMap = mapOf(
         "shoulders" to "Hombros",
@@ -29,6 +36,17 @@ object ExerciseTranslator {
         "glutes" to "Glúteos",
         "cardio" to "Cardio",
         "full body" to "Cuerpo completo"
+    )
+
+    private val equipmentMap = mapOf(
+        "dumbbell" to "Mancuernas",
+        "barbell" to "Barra",
+        "kettlebell" to "Pesa rusa",
+        "body weight" to "Peso corporal",
+        "cable" to "Polea",
+        "band" to "Banda elástica",
+        "medicine ball" to "Balón medicinal",
+        "stability ball" to "Pelota de estabilidad"
     )
 
     private val exactExercises = mapOf(
@@ -68,10 +86,23 @@ object ExerciseTranslator {
     )
 
     fun translateMuscle(muscle: String): String {
+        if (isEnglish()) {
+            return muscle.trim().replaceFirstChar { it.uppercase() }
+        }
         return muscleMap[muscle.trim().lowercase()] ?: muscle.replaceFirstChar { it.uppercase() }
     }
 
+    fun translateEquipment(equipment: String): String {
+        if (isEnglish()) {
+            return equipment.trim().replaceFirstChar { it.uppercase() }
+        }
+        return equipmentMap[equipment.trim().lowercase()] ?: equipment.replaceFirstChar { it.uppercase() }
+    }
+
     fun translateExerciseName(name: String): String {
+        if (isEnglish()) {
+            return name.trim().replaceFirstChar { it.uppercase() }
+        }
         val clean = name.trim().lowercase()
         exactExercises[clean]?.let { return it }
 
@@ -85,6 +116,7 @@ object ExerciseTranslator {
     suspend fun translateInstructionsToSpanish(steps: List<String>): List<String> =
         withContext(Dispatchers.IO) {
             if (steps.isEmpty()) return@withContext emptyList()
+            if (isEnglish()) return@withContext steps
             steps.map { step ->
                 translateSingleText(step)
             }

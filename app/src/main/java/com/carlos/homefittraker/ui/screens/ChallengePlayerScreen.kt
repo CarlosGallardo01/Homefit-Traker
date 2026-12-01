@@ -47,17 +47,35 @@ import com.carlos.homefittraker.data.WorkoutHistoryStore
 import com.carlos.homefittraker.utils.ExerciseTranslator
 import com.carlos.homefittraker.utils.ReminderManager
 import com.carlos.homefittraker.utils.getMuscleDrawable
+import com.carlos.homefittraker.utils.tr
 import kotlinx.coroutines.delay
 import java.net.URLEncoder
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import androidx.compose.foundation.BorderStroke
+import android.speech.tts.TextToSpeech
+import android.os.Bundle
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.view.WindowManager
+import com.carlos.homefittraker.data.AppSettingsStore
 import java.time.format.TextStyle
 import java.util.Locale
 import java.util.UUID
 
 private enum class ChallengePhase { PREP, GET_READY, ACTIVE, REST, SUMMARY }
 private enum class ExitOverlay { NONE, MOTIVATION, REASON }
+
+private fun Context.findActivity(): Activity? {
+    var ctx = this
+    while (ctx is ContextWrapper) {
+        if (ctx is Activity) return ctx
+        ctx = ctx.baseContext
+    }
+    return null
+}
 
 @Composable
 fun ChallengePlayerScreen(
@@ -68,6 +86,74 @@ fun ChallengePlayerScreen(
     onExitWithoutSaving: () -> Unit,
     onCompleteAndOpenHistory: () -> Unit
 ) {
+    val context = LocalContext.current
+    
+    // Configuración del motor TTS
+    var tts: TextToSpeech? by remember { mutableStateOf(null) }
+    var isTtsReady by remember { mutableStateOf(false) }
+
+    DisposableEffect(Unit) {
+        val ttsInstance = TextToSpeech(context) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                isTtsReady = true
+            }
+        }
+        tts = ttsInstance
+        onDispose {
+            ttsInstance.stop()
+            ttsInstance.shutdown()
+        }
+    }
+
+    val speakText: (String) -> Unit = { text ->
+        // Cambiamos la condición para que hable si el volumen es mayor a 0, 
+        // independientemente del engine type temporalmente para asegurar que funciona
+        if (isTtsReady && tts != null && AppSettingsStore.guideVoiceVolume > 0f) {
+            val localeToUse = when (AppSettingsStore.appLanguage) {
+                "en" -> Locale.ENGLISH
+                "es" -> Locale("es", "ES")
+                else -> Locale.getDefault()
+            }
+            tts?.language = localeToUse
+            
+            // Intento de forzar voz femenina (TTS Device)
+            try {
+                val voices = tts?.voices
+                if (voices != null) {
+                    val femaleVoice = voices.firstOrNull { 
+                        it.locale.language == localeToUse.language && 
+                        (it.name.contains("female", ignoreCase = true) || it.name.contains("mujer", ignoreCase = true) || it.name.contains("es-es-x-", ignoreCase = true)) 
+                    }
+                    if (femaleVoice != null) {
+                        tts?.voice = femaleVoice
+                    }
+                }
+            } catch (e: Exception) {
+                // Ignore errors
+            }
+            
+            // Ajustamos el volumen según la preferencia (0.0 a 1.0)
+            val bundle = Bundle().apply {
+                putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, AppSettingsStore.guideVoiceVolume)
+            }
+            
+            tts?.speak(text, TextToSpeech.QUEUE_FLUSH, bundle, UUID.randomUUID().toString())
+        }
+    }
+
+    DisposableEffect(AppSettingsStore.keepScreenOn) {
+        val activity = context.findActivity()
+        val window = activity?.window
+        if (AppSettingsStore.keepScreenOn && window != null) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+        onDispose {
+            if (AppSettingsStore.keepScreenOn && window != null) {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
+        }
+    }
+
     val exercises = remember(initialExercises) {
         mutableStateListOf<ChallengeExerciseItem>().apply {
             addAll(initialExercises.ifEmpty { defaultDay1Exercises() })
@@ -126,10 +212,15 @@ fun ChallengePlayerScreen(
             if (activeSecondsLeft == 0 && phase == ChallengePhase.ACTIVE) {
                 if (currentIndex < exercises.lastIndex) {
                     currentIndex++
-                    restSecondsLeft = 15
+                    restSecondsLeft = AppSettingsStore.restTimerSeconds
                     phase = ChallengePhase.REST
+                    val nextExName = exercises[currentIndex].name
+                    val titleToSpeak = if (AppSettingsStore.appLanguage == "en") "Next exercise, $nextExName" else "Siguiente ejercicio, $nextExName"
+                    speakText(titleToSpeak)
                 } else {
                     phase = ChallengePhase.SUMMARY
+                    val summaryTitle = if (AppSettingsStore.appLanguage == "en") "Workout complete" else "Entrenamiento completado"
+                    speakText(summaryTitle)
                 }
             }
         }
@@ -138,6 +229,9 @@ fun ChallengePlayerScreen(
     LaunchedEffect(phase, currentIndex, exitOverlay) {
         if (phase == ChallengePhase.REST && exitOverlay == ExitOverlay.NONE) {
             while (restSecondsLeft > 0 && phase == ChallengePhase.REST && exitOverlay == ExitOverlay.NONE) {
+                if (restSecondsLeft <= 10) {
+                    speakText(restSecondsLeft.toString())
+                }
                 delay(1000L)
                 restSecondsLeft--
             }
@@ -145,6 +239,30 @@ fun ChallengePlayerScreen(
                 activeSecondsLeft = exercises[currentIndex].value
                 isPaused = false
                 phase = ChallengePhase.ACTIVE
+                val exName = exercises[currentIndex].name
+                speakText(exName)
+            }
+        }
+    }
+
+    LaunchedEffect(phase, currentIndex, exitOverlay) {
+        if (phase == ChallengePhase.GET_READY && exitOverlay == ExitOverlay.NONE) {
+            readySeconds = AppSettingsStore.prepTimerSeconds
+            while (readySeconds > 0 && phase == ChallengePhase.GET_READY && exitOverlay == ExitOverlay.NONE) {
+                if (readySeconds <= 10) {
+                    speakText(readySeconds.toString())
+                }
+                delay(1000L)
+                readySeconds--
+            }
+            if (readySeconds == 0 && phase == ChallengePhase.GET_READY) {
+                activeSecondsLeft = currentExercise?.value ?: 30
+                isPaused = false
+                phase = ChallengePhase.ACTIVE
+                val exName = currentExercise?.name ?: ""
+                if (exName.isNotEmpty()) {
+                    speakText(exName)
+                }
             }
         }
     }
@@ -162,10 +280,15 @@ fun ChallengePlayerScreen(
     fun goToNext() {
         if (currentIndex < exercises.lastIndex) {
             currentIndex++
-            restSecondsLeft = 15
+            restSecondsLeft = AppSettingsStore.restTimerSeconds
             phase = ChallengePhase.REST
+            val nextExName = exercises[currentIndex].name
+            val titleToSpeak = if (AppSettingsStore.appLanguage == "en") "Next exercise, $nextExName" else "Siguiente ejercicio, $nextExName"
+            speakText(titleToSpeak)
         } else {
             phase = ChallengePhase.SUMMARY
+            val summaryTitle = if (AppSettingsStore.appLanguage == "en") "Workout complete" else "Entrenamiento completado"
+            speakText(summaryTitle)
         }
     }
 
@@ -474,7 +597,7 @@ private fun PrepExerciseListScreen(
         Button(
             onClick = onStart,
             shape = CircleShape,
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0066FF)),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF5722)),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp)
@@ -525,7 +648,7 @@ private fun GetReadyScreen(
                 )
                 Spacer(modifier = Modifier.height(24.dp))
             }
-            Text("PREPARADOS", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF0055FF))
+            Text("PREPARADOS".tr("GET READY"), fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFFF5722))
             Spacer(modifier = Modifier.height(8.dp))
             Text(exercise.name, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             Spacer(modifier = Modifier.height(24.dp))
@@ -534,7 +657,7 @@ private fun GetReadyScreen(
                     modifier = Modifier
                         .size(116.dp)
                         .clip(CircleShape)
-                        .border(8.dp, Color(0xFF0066FF), CircleShape),
+                        .border(8.dp, Color(0xFFFF5722), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Text("$secondsLeft", fontSize = 40.sp, fontWeight = FontWeight.ExtraBold)
@@ -619,12 +742,12 @@ private fun ActiveExerciseScreen(
                 text = if (exercise.mode == ExerciseMode.SECONDS) formatSeconds(secondsLeft) else "×${exercise.value}",
                 fontSize = 48.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = MaterialTheme.colorScheme.primary
+                color = Color(0xFFFF5722)
             )
 
             if (isFirstExercise) {
                 Text(
-                    text = "Primer ejercicio • Pulsa ⏮ para reiniciar",
+                    text = "Primer ejercicio • Pulsa ⏮ para reiniciar".tr("First exercise • Press ⏮ to restart"),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -637,7 +760,7 @@ private fun ActiveExerciseScreen(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "Instrucciones",
+                        text = "Instrucciones".tr("Instructions"),
                         fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -675,7 +798,7 @@ private fun ActiveExerciseScreen(
             }
 
             Column(modifier = Modifier.fillMaxWidth()) {
-                Text("Zona principal", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                Text("Zona principal".tr("Main Area"), fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
                 Spacer(modifier = Modifier.height(6.dp))
                 Card(
                     shape = RoundedCornerShape(16.dp),
@@ -690,7 +813,7 @@ private fun ActiveExerciseScreen(
                     ) {
                         Image(
                             painter = painterResource(id = getMuscleDrawable(exercise.target)),
-                            contentDescription = "Zona trabajada: $muscleEs",
+                            contentDescription = "Zona trabajada:".tr("Target Area:") + " $muscleEs",
                             contentScale = ContentScale.Fit,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -699,14 +822,14 @@ private fun ActiveExerciseScreen(
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            text = "Músculo objetivo: $muscleEs",
+                            text = "Músculo objetivo:".tr("Target Muscle:") + " $muscleEs",
                             color = Color.White,
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 16.sp
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Área de trabajo: $bodyPartEs",
+                            text = "Área de trabajo:".tr("Work Area:") + " $bodyPartEs",
                             color = Color.White.copy(alpha = 0.7f),
                             fontWeight = FontWeight.Medium,
                             fontSize = 13.sp
@@ -728,7 +851,7 @@ private fun ActiveExerciseScreen(
             ) {
                 Icon(Icons.Filled.PlayCircleFilled, contentDescription = "YouTube")
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Ver tutorial en YouTube", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text("Ver tutorial en YouTube".tr("Watch tutorial on YouTube"), fontWeight = FontWeight.Bold, fontSize = 15.sp)
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -744,34 +867,35 @@ private fun ActiveExerciseScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             FilledTonalIconButton(onClick = onPrevious, modifier = Modifier.size(58.dp)) {
-                Icon(Icons.Default.SkipPrevious, contentDescription = "Anterior")
+                Icon(Icons.Default.SkipPrevious, contentDescription = "Anterior".tr("Previous"))
             }
 
             if (exercise.mode == ExerciseMode.REPS) {
                 Button(
                     onClick = onCheckComplete,
                     shape = RoundedCornerShape(20.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0055FF)),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF5722)), // Cambiado a naranja
                     modifier = Modifier.width(150.dp).height(58.dp)
                 ) {
-                    Icon(Icons.Default.Check, contentDescription = "Completado", tint = Color.White, modifier = Modifier.size(32.dp))
+                    Icon(Icons.Default.Check, contentDescription = "Completado".tr("Completed"), tint = Color.White, modifier = Modifier.size(32.dp))
                 }
             } else {
                 FilledTonalButton(
                     onClick = onTogglePause,
                     shape = RoundedCornerShape(20.dp),
+                    colors = ButtonDefaults.filledTonalButtonColors(containerColor = Color(0xFFFF5722), contentColor = Color.White), // Cambiado a naranja
                     modifier = Modifier.width(150.dp).height(58.dp)
                 ) {
                     Icon(
                         imageVector = if (isPaused) Icons.Default.PlayArrow else Icons.Default.Pause,
-                        contentDescription = "Pausar/Reanudar",
+                        contentDescription = "Pausar/Reanudar".tr("Pause/Resume"),
                         modifier = Modifier.size(32.dp)
                     )
                 }
             }
 
             FilledTonalIconButton(onClick = onSkipNext, modifier = Modifier.size(58.dp)) {
-                Icon(Icons.Default.SkipNext, contentDescription = "Siguiente")
+                Icon(Icons.Default.SkipNext, contentDescription = "Siguiente".tr("Next"))
             }
         }
     }
@@ -789,16 +913,23 @@ private fun RestBetweenExercisesScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF0066FF))
+            .background(Color(0xFFFF5722)) // Naranja
+            .systemBarsPadding() // <- Esto evita que las letras choquen con el reloj/status bar
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            Text("SIGUIENTE $stepIndex/$totalSteps", color = Color.White.copy(alpha = 0.85f), fontWeight = FontWeight.Bold)
+            Text("SIGUIENTE".tr("NEXT") + " $stepIndex/$totalSteps", color = Color.White.copy(alpha = 0.85f), fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(6.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(nextExercise.name, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
+                Text(
+                    nextExercise.name, 
+                    color = Color.White, 
+                    fontSize = 20.sp, 
+                    fontWeight = FontWeight.ExtraBold, 
+                    modifier = Modifier.weight(1f).padding(end = 8.dp)
+                )
                 Text(
                     text = if (nextExercise.mode == ExerciseMode.SECONDS) formatSeconds(nextExercise.value) else "x${nextExercise.value}",
                     color = Color.White,
@@ -814,7 +945,7 @@ private fun RestBetweenExercisesScreen(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(180.dp)
+                        .height(210.dp)
                         .clip(RoundedCornerShape(16.dp))
                         .background(Color.White.copy(alpha = 0.15f))
                 )
@@ -822,27 +953,28 @@ private fun RestBetweenExercisesScreen(
         }
 
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("DESCANSO", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text("DESCANSO".tr("REST"), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(8.dp))
-            Text(formatSeconds(restSecondsLeft), color = Color.White, fontSize = 56.sp, fontWeight = FontWeight.ExtraBold)
+            Text(formatSeconds(restSecondsLeft), color = Color.White, fontSize = 72.sp, fontWeight = FontWeight.ExtraBold) // Tamaño gigante
         }
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Button(
+            OutlinedButton( 
                 onClick = onAdd20s,
                 shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.25f)),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.5f)),
                 modifier = Modifier.weight(1f).height(52.dp)
             ) {
                 Text("+20s", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             }
-            Button(
+            Button( 
                 onClick = onSkipRest,
                 shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(containerColor = Color.White),
+                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFFFF5722)),
                 modifier = Modifier.weight(1f).height(52.dp)
             ) {
-                Text("OMITIR", color = Color(0xFF0066FF), fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                Text("OMITIR".tr("SKIP"), color = Color(0xFFFF5722), fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
             }
         }
     }
@@ -865,10 +997,10 @@ private fun ExitMotivationOverlay(
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text("💪", fontSize = 48.sp)
             Spacer(modifier = Modifier.height(16.dp))
-            Text("Solo quedan $remainingExercises ejercicios.", fontSize = 18.sp, color = Color(0xFF0055FF), fontWeight = FontWeight.Bold)
+            Text("Solo quedan".tr("Only") + " $remainingExercises " + "ejercicios.".tr("exercises left."), fontSize = 18.sp, color = Color(0xFF0055FF), fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "¡Has llegado tan lejos!\nContinuemos.",
+                text = "¡Has llegado tan lejos!\nContinuemos.".tr("You've come this far!\nLet's keep going."),
                 fontSize = 26.sp,
                 fontWeight = FontWeight.ExtraBold,
                 textAlign = TextAlign.Center,
@@ -881,7 +1013,7 @@ private fun ExitMotivationOverlay(
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0055FF)),
                 modifier = Modifier.fillMaxWidth().height(54.dp)
             ) {
-                Text("Sigue ejercitándote", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text("Sigue ejercitándote".tr("Keep training"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
             }
             Spacer(modifier = Modifier.height(12.dp))
             FilledTonalButton(
@@ -889,11 +1021,11 @@ private fun ExitMotivationOverlay(
                 shape = CircleShape,
                 modifier = Modifier.fillMaxWidth().height(54.dp)
             ) {
-                Text("Reiniciar este ejercicio", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text("Reiniciar este ejercicio".tr("Restart this exercise"), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             }
             Spacer(modifier = Modifier.height(16.dp))
             Text(
-                text = "Hacerlo luego",
+                text = "Hacerlo luego".tr("Do it later"),
                 color = Color.DarkGray,
                 textDecoration = TextDecoration.Underline,
                 modifier = Modifier.clickable { onDoLater() }.padding(8.dp)
@@ -907,7 +1039,7 @@ private fun ExitReasonOverlay(
     onBack: () -> Unit,
     onConfirmExit: () -> Unit
 ) {
-    val reasons = listOf("Solo echaba un vistazo", "Muy difícil", "No sé cómo hacerlo")
+    val reasons = listOf("Solo echaba un vistazo".tr("Just taking a look"), "Muy difícil".tr("Too hard"), "No sé cómo hacerlo".tr("Don't know how to do it"))
     var selectedReason by remember { mutableStateOf<String?>(null) }
 
     Column(
@@ -921,7 +1053,7 @@ private fun ExitReasonOverlay(
             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver", tint = Color.White)
         }
         Spacer(modifier = Modifier.height(16.dp))
-        Text("Salir", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
+        Text("Salir".tr("Quit"), color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
         Spacer(modifier = Modifier.height(20.dp))
         reasons.forEach { reason ->
             Surface(
@@ -944,7 +1076,7 @@ private fun ExitReasonOverlay(
         Spacer(modifier = Modifier.height(20.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = onConfirmExit) {
-                Text("Salir >", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Salir >".tr("Exit >"), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
             }
         }
     }
@@ -958,7 +1090,7 @@ private fun WorkoutSummaryScreen(
     totalSeconds: Int,
     onSaveAndNext: (feeling: String, weightText: String) -> Unit
 ) {
-    var selectedFeeling by remember { mutableStateOf("Adecuado") }
+    var selectedFeeling by remember { mutableStateOf("Adecuado".tr("Just right")) }
     var weightInput by remember { mutableStateOf("72.5") }
     var isKg by remember { mutableStateOf(true) }
     val calories = String.format(Locale.getDefault(), "%.1f", (totalSeconds / 60.0) * 6.5)
@@ -971,26 +1103,26 @@ private fun WorkoutSummaryScreen(
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        Text("¡Genial, has completado el ejercicio!", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
-        Text("$dayNumber °Día • $challengeTitle", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("¡Genial, has completado el ejercicio!".tr("Great, you completed the workout!"), fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+        Text("$dayNumber °" + "Día".tr("Day") + " • $challengeTitle", color = MaterialTheme.colorScheme.onSurfaceVariant)
 
         Card(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(20.dp),
                 horizontalArrangement = Arrangement.SpaceAround
             ) {
-                SummaryStat("Ejercicios", "$exercisesCount")
-                SummaryStat("Calorías", calories)
-                SummaryStat("Tiempo", formatSeconds(totalSeconds))
+                SummaryStat("Ejercicios".tr("Exercises"), "$exercisesCount")
+                SummaryStat("Calorías".tr("Calories"), calories)
+                SummaryStat("Tiempo".tr("Time"), formatSeconds(totalSeconds))
             }
         }
 
         Card(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(18.dp)) {
-                Text("¿Cómo te sientes?", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text("¿Cómo te sientes?".tr("How do you feel?"), fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 Spacer(modifier = Modifier.height(12.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
-                    listOf("Muy difícil" to "😫", "Adecuado" to "🙂", "Demasiado fácil" to "😌").forEach { (label, emoji) ->
+                    listOf("Muy difícil".tr("Too hard") to "😫", "Adecuado".tr("Just right") to "🙂", "Demasiado fácil".tr("Too easy") to "😌").forEach { (label, emoji) ->
                         val selected = selectedFeeling == label
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -1010,7 +1142,7 @@ private fun WorkoutSummaryScreen(
 
         Card(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(18.dp)) {
-                Text("Peso", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text("Peso".tr("Weight"), fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
@@ -1034,7 +1166,7 @@ private fun WorkoutSummaryScreen(
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0066FF)),
             modifier = Modifier.fillMaxWidth().height(54.dp)
         ) {
-            Text("Siguiente", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+            Text("Siguiente".tr("Next"), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
         }
     }
 }
@@ -1084,7 +1216,7 @@ fun ScheduleNextWorkoutSheet(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = "Programa tu siguiente entrenamiento",
+                text = "Programa tu siguiente entrenamiento".tr("Schedule your next workout"),
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 20.sp,
                 textAlign = TextAlign.Center,
@@ -1145,14 +1277,14 @@ fun ScheduleNextWorkoutSheet(
                 modifier = Modifier.fillMaxWidth().height(50.dp),
                 shape = RoundedCornerShape(25.dp)
             ) {
-                Text("Listo", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text("Listo".tr("Done"), fontWeight = FontWeight.Bold, fontSize = 16.sp)
             }
             
             Spacer(modifier = Modifier.height(16.dp))
             
             TextButton(onClick = onSkip) {
                 Text(
-                    text = "No quiero ser recordado",
+                    text = "No quiero ser recordado".tr("Don't remind me"),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textDecoration = TextDecoration.Underline
                 )

@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.carlos.homefittraker.data.ChallengeExerciseItem
 import com.carlos.homefittraker.data.ExerciseMode
+import com.carlos.homefittraker.utils.tr
 import com.carlos.homefittraker.ui.components.*
 import com.carlos.homefittraker.utils.ExerciseTranslator
 import java.time.LocalDate
@@ -65,8 +66,13 @@ sealed class EjerciciosSubScreen {
 }
 
 @Composable
-fun EjerciciosScreen(isDarkTheme: Boolean, onToggleTheme: () -> Unit) {
+fun EjerciciosScreen(isDarkTheme: Boolean, onToggleTheme: () -> Unit, onHideBottomBar: (Boolean) -> Unit) {
     var currentSubScreen by remember { mutableStateOf<EjerciciosSubScreen>(EjerciciosSubScreen.Home) }
+
+    // Avisar al contenedor principal que oculte la barra de abajo si estamos dentro del Player de Desafíos
+    LaunchedEffect(currentSubScreen) {
+        onHideBottomBar(currentSubScreen is EjerciciosSubScreen.ChallengePlayer)
+    }
 
     BackHandler(enabled = currentSubScreen != EjerciciosSubScreen.Home && currentSubScreen !is EjerciciosSubScreen.ChallengePlayer) {
         currentSubScreen = EjerciciosSubScreen.Home
@@ -253,7 +259,7 @@ private fun SearchBarEjercicios(onClick: () -> Unit) {
             )
             Spacer(modifier = Modifier.width(10.dp))
             Text(
-                text = "Busca entrenamientos, planes...",
+                text = "Busca entrenamientos, planes...".tr("Search workouts, plans..."),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 15.sp
             )
@@ -284,7 +290,7 @@ private fun WeeklyGoalCard(onClick: () -> Unit) {
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "Objetivo semanal",
+                        text = "Objetivo semanal".tr("Weekly Goal"),
                         fontWeight = FontWeight.Bold,
                         fontSize = 18.sp,
                         color = MaterialTheme.colorScheme.onSurface
@@ -390,16 +396,16 @@ private fun ChallengeCarouselSection(
 ) {
     val primaryColor = MaterialTheme.colorScheme.primary
     Column {
-        SectionTitleWithMore(title = "Desafío")
+        SectionTitleWithMore(title = "Desafío".tr("Challenge"))
         Spacer(modifier = Modifier.height(10.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             item {
                 ChallengeCardPrimary(
                     onClick = {
                         onSelectChallenge(
-                            "QUEMA DE GRASA TOTAL",
-                            "Plan de 28 días • 8-23 min diarios • Todo el cuerpo",
-                            "PERSONALIZADO PARA TI",
+                            "QUEMA DE GRASA TOTAL".tr("FULL BODY FAT BURN"),
+                            "Plan de 28 días • 8-23 min diarios • Todo el cuerpo".tr("28-day plan • 8-23 min daily • Full body"),
+                            "PERSONALIZADO PARA TI".tr("CUSTOMIZED FOR YOU"),
                             primaryColor,
                             "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSrvOEYZWDRtt0WmMKlfPu25yuFkcdyffOLQA_8QqNHMH_P4koFlCPmK-YT&s=10"
                         )
@@ -408,16 +414,16 @@ private fun ChallengeCarouselSection(
             }
             item {
                 ChallengeCardSecondary(
-                    badgeText = "14 DÍAS",
-                    title = "IMPULSO DE\nPODER\nKEGEL",
-                    description = "Fortalece tu suelo pélvico y zona media con sesiones guiadas progresivas.",
+                    badgeText = "14 DÍAS".tr("14 DAYS"),
+                    title = "IMPULSO DE\nPODER\nKEGEL".tr("KEGEL\nPOWER\nBOOST"),
+                    description = "Fortalece tu suelo pélvico y zona media con sesiones guiadas progresivas.".tr("Strengthen pelvic floor and core with progressive guided sessions."),
                     containerColor = Color(0xFF5C7C99),
-                    imageUrl = "https://www.pngmart.com/files/11/Fitness-Man-Transparent-Background.png", // Imagen para la segunda tarjeta
+                    imageUrl = "https://www.pngmart.com/files/11/Fitness-Man-Transparent-Background.png",
                     onClick = {
                         onSelectChallenge(
-                            "IMPULSO DE PODER KEGEL",
-                            "Plan de 14 días • 5-12 min diarios • Suelo pélvico y Core",
-                            "14 DÍAS",
+                            "IMPULSO DE PODER KEGEL".tr("KEGEL POWER BOOST"),
+                            "Plan de 14 días • 5-12 min diarios • Suelo pélvico y Core".tr("14-day plan • 5-12 min daily • Pelvic Floor & Core"),
+                            "14 DÍAS".tr("14 DAYS"),
                             Color(0xFF5C7C99),
                             "https://cdn-ilbjgip.nitrocdn.com/hlfLetXciFCvnRePmpxCaGkbqENMZxqs/assets/images/optimized/rev-3b3d06b/fisioforhealth.com/wp-content/uploads/ejercicios-de-Kegel-para-hombres.jpg"
                         )
@@ -426,16 +432,16 @@ private fun ChallengeCarouselSection(
             }
             item {
                 ChallengeCardSecondary(
-                    badgeText = "30 DÍAS",
-                    title = "PERDER PESO\nPARA\nHOMBRES",
-                    description = "¡Quema calorías con circuitos metabólicos de 10 minutos al día en casa!",
+                    badgeText = "30 DÍAS".tr("30 DAYS"),
+                    title = "PERDER PESO\nPARA\nHOMBRES".tr("LOSE WEIGHT\nFOR\nMEN"),
+                    description = "¡Quema calorías con circuitos metabólicos de 10 minutos al día en casa!".tr("Burn calories with 10-minute metabolic circuits at home!"),
                     containerColor = Color(0xFFEB6B23),
-                    imageUrl = "", // Imagen para la tercera tarjeta
+                    imageUrl = "",
                     onClick = {
                         onSelectChallenge(
-                            "PERDER PESO PARA HOMBRES",
-                            "Plan de 30 días • 10-18 min diarios • Cardio HIIT",
-                            "30 DÍAS",
+                            "PERDER PESO PARA HOMBRES".tr("LOSE WEIGHT FOR MEN"),
+                            "Plan de 30 días • 10-18 min diarios • Cardio HIIT".tr("30-day plan • 10-18 min daily • HIIT Cardio"),
+                            "30 DÍAS".tr("30 DAYS"),
                             Color(0xFFEB6B23),
                             "https://cdn0.uncomo.com/es/posts/1/5/0/como_bajar_de_peso_si_soy_hombre_3051_600.jpg"
                         )
@@ -502,7 +508,7 @@ private fun ChallengeCardPrimary(onClick: () -> Unit) {
                         color = Color(0xFFFFE0B2)
                     ) {
                         Text(
-                            text = "PERSONALIZADO PARA TI",
+                            text = "PERSONALIZADO PARA TI".tr("CUSTOMIZED FOR YOU"),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = Color(0xFF4E342E),
@@ -511,7 +517,7 @@ private fun ChallengeCardPrimary(onClick: () -> Unit) {
                     }
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = "QUEMA DE\nGRASA TOTAL",
+                        text = "QUEMA DE\nGRASA TOTAL".tr("FULL BODY\nFAT BURN"),
                         fontSize = 23.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = Color.White,
@@ -521,12 +527,12 @@ private fun ChallengeCardPrimary(onClick: () -> Unit) {
 
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(0.95f), horizontalArrangement = Arrangement.SpaceBetween) {
-                        ChallengeFeatureItem(Icons.Filled.DateRange, "8-23 min", "Tiempo diario")
-                        ChallengeFeatureItem(Icons.Filled.Equalizer, "Principiante", "NIVEL")
+                        ChallengeFeatureItem(Icons.Filled.DateRange, "8-23 min", "Tiempo diario".tr("Daily time"))
+                        ChallengeFeatureItem(Icons.Filled.Equalizer, "Principiante".tr("Beginner"), "NIVEL".tr("LEVEL"))
                     }
                     Row(modifier = Modifier.fillMaxWidth(0.95f), horizontalArrangement = Arrangement.SpaceBetween) {
-                        ChallengeFeatureItem(Icons.Filled.TrackChanges, "TODO EL CUERPO", "Zona objetivo")
-                        ChallengeFeatureItem(Icons.Filled.Check, "Sin equipo", "Equipo")
+                        ChallengeFeatureItem(Icons.Filled.TrackChanges, "TODO EL CUERPO".tr("FULL BODY"), "Zona objetivo".tr("Target area"))
+                        ChallengeFeatureItem(Icons.Filled.Check, "Sin equipo".tr("No equipment"), "Equipo".tr("Equipment"))
                     }
                 }
 
@@ -541,7 +547,7 @@ private fun ChallengeCardPrimary(onClick: () -> Unit) {
                         .fillMaxWidth()
                         .height(46.dp)
                 ) {
-                    Text("EMPEZAR DÍA 1", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                    Text("EMPEZAR DÍA 1".tr("START DAY 1"), fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
                     Spacer(modifier = Modifier.width(8.dp))
                     Icon(Icons.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
                 }
@@ -665,7 +671,7 @@ private fun ChallengeCardSecondary(
                         .fillMaxWidth(if(imageUrl != null) 0.6f else 1f) // Acortar el botón para no tapar la imagen
                         .height(46.dp)
                 ) {
-                    Text("EMPEZAR", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                    Text("EMPEZAR".tr("START"), fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
                 }
             }
         }
@@ -679,13 +685,13 @@ private fun BodyFocusSection(
 ) {
     Column {
         Text(
-            text = "Centrado en el cuerpo",
+            text = "Centrado en el cuerpo".tr("Body Focus"),
             fontWeight = FontWeight.ExtraBold,
             fontSize = 20.sp,
             color = MaterialTheme.colorScheme.onBackground
         )
         Spacer(modifier = Modifier.height(12.dp))
-        val bodyParts = listOf("Abdominales", "Brazo", "Antebrazo", "Pecho", "Pierna")
+        val bodyParts = listOf("Abdominales".tr("Abs"), "Brazo".tr("Arm"), "Antebrazo".tr("Forearm"), "Pecho".tr("Chest"), "Pierna".tr("Leg"))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(bodyParts.size) { idx ->
                 val part = bodyParts[idx]
@@ -699,22 +705,22 @@ private fun BodyFocusSection(
         Spacer(modifier = Modifier.height(14.dp))
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             WorkoutRowItem(
-                title = "$selectedBodyFocus Principiante",
-                subtitle = "14 min • 16 Ejercicios",
+                title = "$selectedBodyFocus " + "Principiante".tr("Beginner"),
+                subtitle = "14 min • 16 " + "Ejercicios".tr("Exercises"),
                 activeBolts = 1,
-                onClick = { onSelectWorkout("$selectedBodyFocus Principiante", "14 min • 16 Ejercicios") }
+                onClick = { onSelectWorkout("$selectedBodyFocus " + "Principiante".tr("Beginner"), "14 min • 16 " + "Ejercicios".tr("Exercises")) }
             )
             WorkoutRowItem(
-                title = "$selectedBodyFocus Intermedio",
-                subtitle = "22 min • 21 Ejercicios",
+                title = "$selectedBodyFocus " + "Intermedio".tr("Intermediate"),
+                subtitle = "22 min • 21 " + "Ejercicios".tr("Exercises"),
                 activeBolts = 2,
-                onClick = { onSelectWorkout("$selectedBodyFocus Intermedio", "22 min • 21 Ejercicios") }
+                onClick = { onSelectWorkout("$selectedBodyFocus " + "Intermedio".tr("Intermediate"), "22 min • 21 " + "Ejercicios".tr("Exercises")) }
             )
             WorkoutRowItem(
-                title = "$selectedBodyFocus Avanzado",
-                subtitle = "26 min • 21 Ejercicios",
+                title = "$selectedBodyFocus " + "Avanzado".tr("Advanced"),
+                subtitle = "26 min • 21 " + "Ejercicios".tr("Exercises"),
                 activeBolts = 3,
-                onClick = { onSelectWorkout("$selectedBodyFocus Avanzado", "26 min • 21 Ejercicios") }
+                onClick = { onSelectWorkout("$selectedBodyFocus " + "Avanzado".tr("Advanced"), "26 min • 21 " + "Ejercicios".tr("Exercises")) }
             )
         }
     }
@@ -729,14 +735,14 @@ private fun QuickFilterTagsSection() {
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            InfoTagChip(Icons.Outlined.Layers, "Intermedio")
-            InfoTagChip(Icons.Outlined.LocalFireDepartment, "Quema grasa")
-            InfoTagChip(Icons.Outlined.FitnessCenter, "Aumentar músculo")
+            InfoTagChip(Icons.Outlined.Layers, "Intermedio".tr("Intermediate"))
+            InfoTagChip(Icons.Outlined.LocalFireDepartment, "Quema grasa".tr("Fat Burn"))
+            InfoTagChip(Icons.Outlined.FitnessCenter, "Aumentar músculo".tr("Build Muscle"))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             InfoTagChip(Icons.Outlined.Schedule, ">15 min")
-            InfoTagChip(Icons.Outlined.SelfImprovement, "Estirar")
-            InfoTagChip(Icons.Outlined.Speed, "Principiante")
+            InfoTagChip(Icons.Outlined.SelfImprovement, "Estirar".tr("Stretch"))
+            InfoTagChip(Icons.Outlined.Speed, "Principiante".tr("Beginner"))
         }
     }
 }
@@ -745,7 +751,7 @@ private fun QuickFilterTagsSection() {
 private fun CreateCustomWorkoutBanner(onClick: () -> Unit) {
     Column {
         Text(
-            text = "Diseña entrenamientos",
+            text = "Diseña entrenamientos".tr("Design Workouts"),
             fontWeight = FontWeight.ExtraBold,
             fontSize = 20.sp,
             color = MaterialTheme.colorScheme.onBackground
@@ -768,7 +774,7 @@ private fun CreateCustomWorkoutBanner(onClick: () -> Unit) {
             ) {
                 Column {
                     Text(
-                        text = "CREA EL\nTUYO",
+                        text = "CREA EL\nTUYO".tr("CREATE\nYOUR OWN"),
                         color = Color.White,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 26.sp,
@@ -776,7 +782,7 @@ private fun CreateCustomWorkoutBanner(onClick: () -> Unit) {
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Ejercicios con mancuernas y barras en casa",
+                        text = "Ejercicios con mancuernas y barras en casa".tr("Dumbbell and barbell exercises at home"),
                         color = Color.White.copy(alpha = 0.85f),
                         fontSize = 12.sp
                     )
@@ -803,11 +809,11 @@ private fun CreateCustomWorkoutBanner(onClick: () -> Unit) {
 @Composable
 private fun StretchAndWarmupSection() {
     Column {
-        SectionTitleWithMore(title = "Estira y Calienta")
+        SectionTitleWithMore(title = "Estira y Calienta".tr("Stretch & Warm Up"))
         Spacer(modifier = Modifier.height(10.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            item { StretchPlaceholderCard("Estiramientos de espalda") }
-            item { StretchPlaceholderCard("Calentamiento de antes del entrenamiento") }
+            item { StretchPlaceholderCard("Estiramientos de espalda".tr("Back Stretches")) }
+            item { StretchPlaceholderCard("Calentamiento de antes del entrenamiento".tr("Pre-workout Warm Up")) }
         }
     }
 }
@@ -819,13 +825,13 @@ private fun PopularGoalsSection(
 ) {
     Column {
         Text(
-            text = "Objetivos populares",
+            text = "Objetivos populares".tr("Popular Goals"),
             fontWeight = FontWeight.ExtraBold,
             fontSize = 20.sp,
             color = MaterialTheme.colorScheme.onBackground
         )
         Spacer(modifier = Modifier.height(12.dp))
-        val goals = listOf("Quema grasa", "Aumentar músculo", "Mantenerse en forma")
+        val goals = listOf("Quema grasa".tr("Fat Burn"), "Aumentar músculo".tr("Build Muscle"), "Mantenerse en forma".tr("Stay Fit"))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(goals.size) { index ->
                 val goal = goals[index]
@@ -846,9 +852,9 @@ private fun PopularGoalsSection(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                PopularGoalRow("HIIT de 7 min para quemar grasa", "8 min • Principiante")
-                PopularGoalRow("Quema-calorías corporal", "28 min • Avanzado")
-                PopularGoalRow("Define tus cuádriceps", "19 min • Intermedio")
+                PopularGoalRow("HIIT de 7 min para quemar grasa".tr("7 min Fat Burning HIIT"), "8 min • " + "Principiante".tr("Beginner"))
+                PopularGoalRow("Quema-calorías corporal".tr("Full Body Calorie Burner"), "28 min • " + "Avanzado".tr("Advanced"))
+                PopularGoalRow("Define tus cuádriceps".tr("Define Your Quads"), "19 min • " + "Intermedio".tr("Intermediate"))
             }
         }
     }

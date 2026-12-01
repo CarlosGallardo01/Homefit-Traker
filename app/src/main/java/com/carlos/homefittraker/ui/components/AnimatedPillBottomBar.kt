@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.carlos.homefittraker.utils.tr
 
 enum class NavTab(val title: String, val icon: ImageVector) {
     Ejercicios("Ejercicios", Icons.Filled.Timer),
@@ -35,6 +36,14 @@ enum class NavTab(val title: String, val icon: ImageVector) {
     Informe("Informe", Icons.Filled.Equalizer),
     Ajustes("Ajustes", Icons.Filled.Person)
 }
+
+val NavTab.localizedTitle: String
+    get() = when (this) {
+        NavTab.Ejercicios -> "Ejercicios".tr("Workouts")
+        NavTab.Descubre -> "Descubre".tr("Discover")
+        NavTab.Informe -> "Informe".tr("Report")
+        NavTab.Ajustes -> "Ajustes".tr("Settings")
+    }
 
 @Composable
 fun AnimatedPillBottomBar(
@@ -107,7 +116,7 @@ fun AnimatedPillBottomBar(
                             if (selected) {
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = tab.title,
+                                    text = tab.localizedTitle,
                                     color = contentColor,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 13.sp,

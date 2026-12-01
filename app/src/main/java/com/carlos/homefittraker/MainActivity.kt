@@ -88,17 +88,27 @@ fun MainAppContainer(
     onLogout: () -> Unit
 ) {
     var currentTab by remember { mutableStateOf(NavTab.Ejercicios) }
+    var hideBottomBar by remember { mutableStateOf(false) } // Estado para controlar visibilidad de barra inferior
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            AnimatedPillBottomBar(
-                currentTab = currentTab,
-                onTabSelected = { currentTab = it }
-            )
+            if (!hideBottomBar) {
+                AnimatedPillBottomBar(
+                    currentTab = currentTab,
+                    onTabSelected = { currentTab = it }
+                )
+            }
         }
     ) { innerPadding ->
-        Box(modifier = Modifier.padding(innerPadding)) {
+        // Si hideBottomBar es true, el innerPadding de abajo no lo aplicamos para poder usar pantalla completa.
+        val modifier = if (hideBottomBar) {
+            Modifier.fillMaxSize()
+        } else {
+            Modifier.padding(innerPadding).fillMaxSize()
+        }
+        
+        Box(modifier = modifier) {
             AnimatedContent(
                 targetState = currentTab,
                 transitionSpec = {
@@ -107,7 +117,7 @@ fun MainAppContainer(
                 label = "ScreenTransition"
             ) { tab ->
                 when (tab) {
-                    NavTab.Ejercicios -> EjerciciosScreen(isDarkTheme, onToggleTheme)
+                    NavTab.Ejercicios -> EjerciciosScreen(isDarkTheme, onToggleTheme, onHideBottomBar = { hideBottomBar = it })
                     NavTab.Descubre -> DescubreScreen()
                     NavTab.Informe -> InformeScreen()
                     NavTab.Ajustes -> AjustesScreen(

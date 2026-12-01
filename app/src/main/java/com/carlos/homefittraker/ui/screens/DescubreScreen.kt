@@ -19,6 +19,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.carlos.homefittraker.ui.components.DiscoverListItem
+import com.carlos.homefittraker.utils.tr
 
 @Composable
 fun DescubreScreen() {
@@ -43,7 +44,7 @@ private fun HeaderDescubre() {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = "DESCUBRE",
+            text = "DESCUBRE".tr("DISCOVER"),
             fontSize = 22.sp,
             fontWeight = FontWeight.ExtraBold,
             color = MaterialTheme.colorScheme.onBackground
