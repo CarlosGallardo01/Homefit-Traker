@@ -69,9 +69,9 @@ sealed class EjerciciosSubScreen {
 fun EjerciciosScreen(isDarkTheme: Boolean, onToggleTheme: () -> Unit, onHideBottomBar: (Boolean) -> Unit) {
     var currentSubScreen by remember { mutableStateOf<EjerciciosSubScreen>(EjerciciosSubScreen.Home) }
 
-    // Avisar al contenedor principal que oculte la barra de abajo si estamos dentro del Player de Desafíos
+    // Avisar al contenedor principal que oculte la barra e icono de chatbot si NO estamos en la pantalla principal Home
     LaunchedEffect(currentSubScreen) {
-        onHideBottomBar(currentSubScreen is EjerciciosSubScreen.ChallengePlayer)
+        onHideBottomBar(currentSubScreen != EjerciciosSubScreen.Home)
     }
 
     BackHandler(enabled = currentSubScreen != EjerciciosSubScreen.Home && currentSubScreen !is EjerciciosSubScreen.ChallengePlayer) {

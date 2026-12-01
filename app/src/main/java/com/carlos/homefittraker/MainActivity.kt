@@ -143,7 +143,8 @@ fun MainAppContainer(
                     NavTab.Ajustes -> AjustesScreen(
                         isDarkTheme = isDarkTheme,
                         onToggleTheme = onToggleTheme,
-                        onLogout = onLogout
+                        onLogout = onLogout,
+                        onHideBottomBar = { hideBottomBar = it }
                     )
                 }
             }

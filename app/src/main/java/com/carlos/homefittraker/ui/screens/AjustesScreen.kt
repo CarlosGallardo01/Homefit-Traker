@@ -50,9 +50,14 @@ enum class AjustesSubScreen {
 fun AjustesScreen(
     isDarkTheme: Boolean,
     onToggleTheme: () -> Unit,
-    onLogout: () -> Unit
+    onLogout: () -> Unit,
+    onHideBottomBar: ((Boolean) -> Unit)? = null
 ) {
     var currentSubScreen by remember { mutableStateOf(AjustesSubScreen.MAIN) }
+
+    LaunchedEffect(currentSubScreen) {
+        onHideBottomBar?.invoke(currentSubScreen != AjustesSubScreen.MAIN)
+    }
 
     BackHandler(enabled = (currentSubScreen != AjustesSubScreen.MAIN)) {
         currentSubScreen = AjustesSubScreen.MAIN
