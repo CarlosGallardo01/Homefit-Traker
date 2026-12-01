@@ -11,9 +11,16 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.ui.graphics.Color
+import com.carlos.homefittraker.ui.chatbot.ChatBotBottomSheet
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -89,6 +96,7 @@ fun MainAppContainer(
 ) {
     var currentTab by remember { mutableStateOf(NavTab.Ejercicios) }
     var hideBottomBar by remember { mutableStateOf(false) } // Estado para controlar visibilidad de barra inferior
+    var showChatBot by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -98,6 +106,18 @@ fun MainAppContainer(
                     currentTab = currentTab,
                     onTabSelected = { currentTab = it }
                 )
+            }
+        },
+        floatingActionButton = {
+            if (!hideBottomBar) {
+                FloatingActionButton(
+                    onClick = { showChatBot = true },
+                    shape = CircleShape,
+                    containerColor = Color.Black,
+                    contentColor = Color.White
+                ) {
+                    Icon(imageVector = Icons.Default.Chat, contentDescription = "Chatbot")
+                }
             }
         }
     ) { innerPadding ->
@@ -127,6 +147,12 @@ fun MainAppContainer(
                     )
                 }
             }
+        }
+
+        if (showChatBot) {
+            ChatBotBottomSheet(
+                onDismiss = { showChatBot = false }
+            )
         }
     }
 }
